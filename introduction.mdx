@@ -1,0 +1,65 @@
+---
+title: "Fleet Management System"
+description: "A full-stack platform for managing vehicle fleets, technician assignments, inspections, and maintenance — with a REST API, mobile app, and desktop app."
+---
+
+The Fleet Management System is an end-to-end solution for organizations that operate vehicle fleets. It connects **fleet administrators** (who manage vehicles, assignments, and maintenance from a desktop app) with **field technicians** (who perform vehicle inspections from a mobile app).
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Set up the system and run your first inspection in minutes
+  </Card>
+  <Card title="Architecture" icon="sitemap" href="/architecture">
+    Understand how the backend, mobile, and desktop apps work together
+  </Card>
+  <Card title="Admin Guide" icon="desktop" href="/guides/admin/overview">
+    Manage fleets, vehicles, assignments, and maintenance from the desktop app
+  </Card>
+  <Card title="Technician Guide" icon="mobile" href="/guides/technician/overview">
+    Use the mobile app to inspect vehicles and track maintenance status
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/authentication">
+    Integrate directly with the REST API
+  </Card>
+  <Card title="Deployment" icon="cloud" href="/deployment/docker">
+    Deploy to staging or production with Docker and CI/CD
+  </Card>
+</CardGroup>
+
+## What it does
+
+<CardGroup cols={2}>
+  <Card title="Fleet & vehicle management" icon="truck">
+    Organize vehicles into named fleets. Track license status, insurance expiry, odometer units, and upload registration and insurance documents.
+  </Card>
+  <Card title="Technician assignments" icon="user-check">
+    Assign technicians to vehicles with business-rule enforcement — one active assignment per vehicle and per technician at any time.
+  </Card>
+  <Card title="Vehicle inspections" icon="clipboard-check">
+    Technicians capture 4 required photos (front, rear, left, right), record mileage and damage notes, and submit reports. A PDF is generated and emailed to the fleet admin automatically.
+  </Card>
+  <Card title="Maintenance tracking" icon="wrench">
+    Track both preventive (scheduled by type and interval) and mandatory maintenance. The system blocks new inspections when mandatory maintenance is overdue.
+  </Card>
+</CardGroup>
+
+## System components
+
+The platform consists of three packages in a monorepo:
+
+| Component | Technology | Used by |
+|---|---|---|
+| **Backend API** | Node.js + Express + PostgreSQL | Both apps |
+| **Mobile app** | React Native + Expo | Technicians (and admins on mobile) |
+| **Desktop app** | Electron + React | Fleet administrators |
+
+## User roles
+
+There are two roles in the system:
+
+- **Admin** — Full access: manage fleets, vehicles, assignments, technicians, maintenance types, and view all inspections. Admins can also use the mobile app with elevated access.
+- **Technician** — Can view their assigned vehicle, submit inspections, and complete maintenance on their assigned vehicle.
+
+<Note>
+  Both roles authenticate with email and password. The system issues a JWT token (valid for 8 hours) used to authorize all subsequent API requests.
+</Note>

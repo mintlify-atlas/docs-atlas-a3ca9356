@@ -1,0 +1,259 @@
+---
+title: Inspections
+description: Submit and list vehicle inspections. Technicians can only access their own records.
+---
+
+## Authentication and roles
+
+Both endpoints require a valid JWT. The `POST` endpoint additionally requires the `technician` or `admin` role.
+
+The `GET` endpoint applies role-based filtering automatically:
+
+- **Admin** — sees all inspections across every vehicle and technician.
+- **Technician** — sees only inspections they personally submitted, regardless of query parameters.
+
+---
+
+## Create inspection
+
+<br />
+
+**`POST /api/inspections`**
+
+Submits a new vehicle inspection. The request must be sent as `multipart/form-data` because four vehicle photos are required.
+
+### Pre-conditions
+
+<Warning>
+This endpoint enforces two rules before creating the inspection record:
+
+1. **Active assignment** — a technician must have an active assignment for the target vehicle. Admins bypass this check.
+2. **Mandatory maintenance** — if any mandatory maintenance item is overdue (based on `mileage`), the inspection is blocked until maintenance is completed.
+</Warning>
+
+After a successful inspection, a PDF report is generated and emailed to the fleet admin.
+
+### Request body
+
+<ParamField body="vehicleId" type="number" required>
+  ID of the vehicle being inspected.
+</ParamField>
+
+<ParamField body="mileage" type="number" required>
+  Current odometer reading. Must be a non-negative integer.
+</ParamField>
+
+<ParamField body="photo_front" type="file" required>
+  Front photo of the vehicle (multipart field name: `photo_front`).
+</ParamField>
+
+<ParamField body="photo_rear" type="file" required>
+  Rear photo of the vehicle (multipart field name: `photo_rear`).
+</ParamField>
+
+<ParamField body="photo_left" type="file" required>
+  Left-side photo of the vehicle (multipart field name: `photo_left`).
+</ParamField>
+
+<ParamField body="photo_right" type="file" required>
+  Right-side photo of the vehicle (multipart field name: `photo_right`).
+</ParamField>
+
+<ParamField body="internalDamages" type="string">
+  Description of any internal damage observed.
+</ParamField>
+
+<ParamField body="externalDamages" type="string">
+  Description of any external damage observed.
+</ParamField>
+
+<ParamField body="nextMaintenanceDate" type="string">
+  Suggested next maintenance date in ISO 8601 format (`YYYY-MM-DD`).
+</ParamField>
+
+### Response
+
+Returns `201 Created` with a summary of the created inspection and the URL of the generated PDF report.
+
+<ResponseField name="message" type="string">
+  Success message.
+</ResponseField>
+
+<ResponseField name="inspection" type="object">
+  <Expandable title="Inspection summary">
+    <ResponseField name="id" type="number">Unique inspection ID.</ResponseField>
+    <ResponseField name="vehicleId" type="number">ID of the inspected vehicle.</ResponseField>
+    <ResponseField name="mileage" type="number">Odometer reading at time of inspection.</ResponseField>
+    <ResponseField name="createdAt" type="string">ISO 8601 timestamp of inspection creation.</ResponseField>
+    <ResponseField name="pdfReportUrl" type="string">Server path to the generated PDF report (e.g., `/uploads/reports/inspection_7_1705315800000.pdf`).</ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed — required fields or photos missing. |
+| `401` | Missing or invalid JWT. |
+| `403` | Technician does not have an active assignment for this vehicle. |
+| `404` | Vehicle not found. |
+| `409` | Vehicle has mandatory maintenance that requires attention before inspection. Returns `maintenanceStatus` in the response body. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-api.example.com/api/inspections \
+  --header 'Authorization: Bearer <token>' \
+  --form 'vehicleId=42' \
+  --form 'mileage=15230' \
+  --form 'internalDamages=Scratch on dashboard' \
+  --form 'externalDamages=Minor dent on rear bumper' \
+  --form 'nextMaintenanceDate=2024-07-01' \
+  --form 'photo_front=@/path/to/front.jpg' \
+  --form 'photo_rear=@/path/to/rear.jpg' \
+  --form 'photo_left=@/path/to/left.jpg' \
+  --form 'photo_right=@/path/to/right.jpg'
+```
+
+```json 201
+{
+  "message": "Inspeccion creada y reporte enviado exitosamente.",
+  "inspection": {
+    "id": 12,
+    "vehicleId": 42,
+    "mileage": 15230,
+    "createdAt": "2024-01-15T10:30:00.000Z",
+    "pdfReportUrl": "/uploads/reports/inspection_12_1705315800000.pdf"
+  }
+}
+```
+
+```json 403
+{
+  "message": "No tienes una asignacion activa a este vehiculo o ya fue devuelto."
+}
+```
+
+```json 409
+{
+  "message": "El vehiculo requiere mantenimiento obligatorio antes de permitir la inspeccion.",
+  "maintenanceStatus": {
+    "mandatory": {
+      "requiresAttention": true,
+      "items": []
+    }
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## List inspections
+
+<br />
+
+**`GET /api/inspections`**
+
+Returns inspections ordered by creation date (newest first). Each inspection includes the associated vehicle (with fleet) and technician.
+
+<Note>Technicians automatically see only their own inspections. The `technicianId` query parameter has no effect for technician-role requests.</Note>
+
+### Query parameters
+
+<ParamField query="vehicleId" type="number">
+  Filter results to inspections for a specific vehicle.
+</ParamField>
+
+<ParamField query="technicianId" type="number">
+  Filter results to inspections submitted by a specific technician. Ignored for technician-role requests (their own ID is always applied).
+</ParamField>
+
+### Response
+
+<ResponseField name="inspections" type="object[]">
+  <Expandable title="Inspection properties">
+    <ResponseField name="id" type="number">Unique inspection ID.</ResponseField>
+    <ResponseField name="vehicleId" type="number">ID of the inspected vehicle.</ResponseField>
+    <ResponseField name="technicianId" type="number">ID of the technician who submitted the inspection.</ResponseField>
+    <ResponseField name="mileage" type="number">Odometer reading at time of inspection.</ResponseField>
+    <ResponseField name="internalDamages" type="string">Internal damage notes.</ResponseField>
+    <ResponseField name="externalDamages" type="string">External damage notes.</ResponseField>
+    <ResponseField name="photo_front_url" type="string">Server path to front photo.</ResponseField>
+    <ResponseField name="photo_rear_url" type="string">Server path to rear photo.</ResponseField>
+    <ResponseField name="photo_left_url" type="string">Server path to left-side photo.</ResponseField>
+    <ResponseField name="photo_right_url" type="string">Server path to right-side photo.</ResponseField>
+    <ResponseField name="nextMaintenanceDate" type="string">Suggested next maintenance date (`YYYY-MM-DD`).</ResponseField>
+    <ResponseField name="pdf_report_url" type="string">Server path to the generated PDF report.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 creation timestamp.</ResponseField>
+    <ResponseField name="Vehicle" type="object">Vehicle object including a nested `Fleet`.</ResponseField>
+    <ResponseField name="technician" type="object">
+      <Expandable title="Technician properties">
+        <ResponseField name="id" type="number">Technician user ID.</ResponseField>
+        <ResponseField name="name" type="string">Technician display name.</ResponseField>
+        <ResponseField name="email" type="string">Technician email address.</ResponseField>
+        <ResponseField name="role" type="string">Always `technician`.</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL — all inspections (admin)
+curl --request GET \
+  --url https://your-api.example.com/api/inspections \
+  --header 'Authorization: Bearer <token>'
+```
+
+```bash cURL — filter by vehicle
+curl --request GET \
+  --url 'https://your-api.example.com/api/inspections?vehicleId=42' \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json 200
+{
+  "inspections": [
+    {
+      "id": 12,
+      "vehicleId": 42,
+      "technicianId": 5,
+      "mileage": 15230,
+      "internalDamages": "Scratch on dashboard",
+      "externalDamages": "Minor dent on rear bumper",
+      "photo_front_url": "/uploads/inspections/front_12.jpg",
+      "photo_rear_url": "/uploads/inspections/rear_12.jpg",
+      "photo_left_url": "/uploads/inspections/left_12.jpg",
+      "photo_right_url": "/uploads/inspections/right_12.jpg",
+      "nextMaintenanceDate": "2024-07-01",
+      "pdf_report_url": "/uploads/reports/inspection_12_1705315800000.pdf",
+      "created_at": "2024-01-15T10:30:00.000Z",
+      "Vehicle": {
+        "id": 42,
+        "brand": "Toyota",
+        "model": "Hilux",
+        "Fleet": { "id": 1, "name": "Northern Region" }
+      },
+      "technician": {
+        "id": 5,
+        "name": "Carlos López",
+        "email": "carlos@example.com",
+        "role": "technician"
+      }
+    }
+  ]
+}
+```
+
+</CodeGroup>

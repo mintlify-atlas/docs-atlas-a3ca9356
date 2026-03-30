@@ -1,0 +1,122 @@
+---
+title: Environment variables
+description: Reference for all environment variables required to run the Fleet Management System backend, mobile app, and desktop app.
+---
+
+Copy each package's `.env.example` to `.env` and fill in the values before starting the application.
+
+```bash
+cp packages/backend/.env.example packages/backend/.env
+cp packages/mobile/.env.example packages/mobile/.env
+cp packages/desktop/.env.example packages/desktop/.env
+```
+
+## Backend
+
+### Server settings
+
+<ParamField path="PORT" type="number" default="3001">
+  The port the Express API server listens on.
+</ParamField>
+
+<ParamField path="NODE_ENV" type="string" default="development">
+  Runtime environment. Accepted values: `development`, `production`, `test`.
+</ParamField>
+
+<ParamField path="DB_SYNC" type="boolean" default="false">
+  When `true`, Prisma synchronises the database schema on startup. Equivalent to running `db:sync` manually. Keep `false` in production and use migrations instead.
+</ParamField>
+
+<ParamField path="DB_SEED" type="boolean" default="true">
+  When `true`, the seed script runs on startup and populates the database with initial data.
+</ParamField>
+
+### Database
+
+<ParamField path="DATABASE_URL" type="string" default="postgresql://postgres:postgres@127.0.0.1:5432/fleet_management?schema=public">
+  Full Prisma-compatible connection URL. This takes precedence over the individual `DB_*` variables for Prisma operations.
+</ParamField>
+
+<ParamField path="DB_HOST" type="string" default="127.0.0.1">
+  Hostname or IP address of the PostgreSQL server.
+</ParamField>
+
+<ParamField path="DB_PORT" type="number" default="5432">
+  Port of the PostgreSQL server.
+</ParamField>
+
+<ParamField path="DB_NAME" type="string" default="fleet_management">
+  Name of the target database.
+</ParamField>
+
+<ParamField path="DB_USER" type="string" default="postgres">
+  PostgreSQL username.
+</ParamField>
+
+<ParamField path="DB_PASSWORD" type="string" default="postgres">
+  PostgreSQL password.
+</ParamField>
+
+### Authentication
+
+<ParamField path="JWT_SECRET" type="string" default="change-me">
+  Secret key used to sign and verify JSON Web Tokens.
+</ParamField>
+
+<Warning>
+  **Change `JWT_SECRET` before deploying to production.** The default value `change-me` is publicly known. Any attacker who knows the secret can forge valid tokens and gain full access to the API. Use a long, random string (at least 32 characters).
+</Warning>
+
+<ParamField path="DEFAULT_LOGIN_PASSWORD" type="string" default="changeme123">
+  Password assigned to seeded user accounts. Change this before running the seed in any environment that is accessible over a network.
+</ParamField>
+
+### Email / SMTP
+
+<ParamField path="SMTP_HOST" type="string" default="127.0.0.1">
+  Hostname of the SMTP server. Defaults to the local Mailpit container.
+</ParamField>
+
+<ParamField path="SMTP_PORT" type="number" default="1025">
+  SMTP port. Use `587` (STARTTLS) or `465` (TLS) for production providers.
+</ParamField>
+
+<ParamField path="SMTP_SECURE" type="boolean" default="false">
+  Set to `true` to use TLS on the initial connection (port 465). Leave `false` for STARTTLS (port 587) or unencrypted local connections.
+</ParamField>
+
+<ParamField path="SMTP_USER" type="string">
+  SMTP authentication username. Leave empty for the local Mailpit dev server.
+</ParamField>
+
+<ParamField path="SMTP_PASS" type="string">
+  SMTP authentication password. Leave empty for the local Mailpit dev server.
+</ParamField>
+
+<ParamField path="EMAIL_FROM" type="string" default="no-reply@example.com">
+  The `From` address used on all outbound emails.
+</ParamField>
+
+## Mobile app
+
+The mobile app is built with Expo. Variables must be prefixed with `EXPO_PUBLIC_` to be bundled into the client.
+
+<ParamField path="EXPO_PUBLIC_API_URL" type="string" default="http://localhost:3001/api">
+  Base URL of the backend API. Change this to your server's address when building for a physical device or staging environment.
+</ParamField>
+
+<ParamField path="EXPO_PUBLIC_ENABLE_MOCKS" type="boolean" default="false">
+  When `true`, the app uses local mock data instead of making real API calls. Useful for UI development without a running backend.
+</ParamField>
+
+## Desktop app
+
+The desktop app is built with Vite. Variables must be prefixed with `VITE_DESKTOP_`.
+
+<ParamField path="VITE_DESKTOP_API_URL" type="string" default="http://localhost:3001/api">
+  Base URL of the backend API. Update this when targeting a remote or staging backend.
+</ParamField>
+
+<ParamField path="VITE_DESKTOP_ENABLE_MOCKS" type="boolean" default="false">
+  When `true`, the app uses local mock data instead of making real API calls.
+</ParamField>

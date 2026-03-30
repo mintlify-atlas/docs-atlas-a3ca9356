@@ -1,0 +1,285 @@
+---
+title: Technicians
+description: Create and manage technician accounts. All endpoints require an admin role.
+---
+
+<Note>All technician endpoints are protected. Requests must include a valid JWT and the authenticated user must have the `admin` role.</Note>
+
+<Note>Endpoints that accept file uploads (`POST /api/admin/technicians` and `PUT /api/admin/technicians/:id`) must use `multipart/form-data` encoding.</Note>
+
+## List technicians
+
+<br />
+
+**`GET /api/admin/technicians`**
+
+Returns all technician accounts ordered by creation date (newest first), each including their active vehicle assignment and inspection history.
+
+### Response
+
+<ResponseField name="technicians" type="object[]">
+  <Expandable title="Technician properties">
+    <ResponseField name="id" type="number">Unique user ID.</ResponseField>
+    <ResponseField name="name" type="string">Technician's full name.</ResponseField>
+    <ResponseField name="email" type="string">Email address (unique).</ResponseField>
+    <ResponseField name="role" type="string">Always `technician`.</ResponseField>
+    <ResponseField name="driverLicenseNumber" type="string">Driver license number.</ResponseField>
+    <ResponseField name="driverLicensePhotoUrl" type="string">Server path to the driver license photo.</ResponseField>
+    <ResponseField name="companyJoinDate" type="string">Date the technician joined the company (`YYYY-MM-DD`).</ResponseField>
+    <ResponseField name="technicianPhotoUrl" type="string">Server path to the technician's profile photo.</ResponseField>
+    <ResponseField name="Assignments" type="object[]">
+      Active assignments, each including a nested vehicle summary (`id`, `brand`, `model`, `licensePlate`).
+    </ResponseField>
+    <ResponseField name="Inspections" type="object[]">
+      Inspections performed by this technician, each including `id` and `mileage`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-api.example.com/api/admin/technicians \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json 200
+{
+  "technicians": [
+    {
+      "id": 5,
+      "name": "Carlos López",
+      "email": "carlos@example.com",
+      "role": "technician",
+      "driverLicenseNumber": "DL-123456",
+      "driverLicensePhotoUrl": "/uploads/technicians/1705315800000-license.jpg",
+      "companyJoinDate": "2023-03-01",
+      "technicianPhotoUrl": "/uploads/technicians/1705315800001-photo.jpg",
+      "Assignments": [],
+      "Inspections": []
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+## Get technician
+
+<br />
+
+**`GET /api/admin/technicians/:id`**
+
+Returns a single technician by ID.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The technician's user ID.
+</ParamField>
+
+### Response
+
+<ResponseField name="technician" type="object">
+  Technician object with the same shape as described in [List technicians](#list-technicians).
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Technician not found. |
+| `500` | Internal server error. |
+
+---
+
+## Create technician
+
+<br />
+
+**`POST /api/admin/technicians`**
+
+Creates a new technician account. Send the request as `multipart/form-data` to optionally attach photos.
+
+### Request body
+
+<ParamField body="name" type="string" required>
+  Technician's full name.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Email address. Must be unique across all users.
+</ParamField>
+
+<ParamField body="password" type="string">
+  Account password. Stored as a bcrypt hash. If omitted, defaults to the value of `DEFAULT_LOGIN_PASSWORD` (typically `changeme123`). Minimum 8 characters when provided.
+</ParamField>
+
+<ParamField body="driverLicenseNumber" type="string">
+  Driver license number.
+</ParamField>
+
+<ParamField body="companyJoinDate" type="string">
+  Date the technician joined the company in `YYYY-MM-DD` format.
+</ParamField>
+
+<ParamField body="technician_photo" type="file">
+  Profile photo file upload (multipart field name: `technician_photo`).
+</ParamField>
+
+<ParamField body="driver_license_photo" type="file">
+  Driver license photo file upload (multipart field name: `driver_license_photo`).
+</ParamField>
+
+### Response
+
+Returns `201 Created` with the new technician object (password hash is never returned).
+
+<ResponseField name="technician" type="object">
+  The created technician with the same shape as described in [List technicians](#list-technicians).
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed — required fields missing or invalid. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `409` | A user with that email address already exists. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL — with file uploads
+curl --request POST \
+  --url https://your-api.example.com/api/admin/technicians \
+  --header 'Authorization: Bearer <token>' \
+  --form 'name=Carlos López' \
+  --form 'email=carlos@example.com' \
+  --form 'password=SecurePass123' \
+  --form 'driverLicenseNumber=DL-123456' \
+  --form 'companyJoinDate=2023-03-01' \
+  --form 'technician_photo=@/path/to/photo.jpg' \
+  --form 'driver_license_photo=@/path/to/license.jpg'
+```
+
+```json 201
+{
+  "technician": {
+    "id": 5,
+    "name": "Carlos López",
+    "email": "carlos@example.com",
+    "role": "technician",
+    "driverLicenseNumber": "DL-123456",
+    "driverLicensePhotoUrl": "/uploads/technicians/1705315800000-license.jpg",
+    "companyJoinDate": "2023-03-01",
+    "technicianPhotoUrl": "/uploads/technicians/1705315800001-photo.jpg",
+    "Assignments": [],
+    "Inspections": []
+  }
+}
+```
+
+```json 409
+{
+  "message": "Ya existe un usuario con ese email"
+}
+```
+
+</CodeGroup>
+
+---
+
+## Update technician
+
+<br />
+
+**`PUT /api/admin/technicians/:id`**
+
+Updates an existing technician. Send as `multipart/form-data` when uploading new photos.
+
+File fields are optional on update. If a file field is omitted, the existing stored URL is preserved. Pass an explicit empty string for `driverLicensePhotoUrl` or `technicianPhotoUrl` in the body to clear the stored URL.
+
+If `password` is provided, it is re-hashed and replaces the existing password. If omitted, the existing password is unchanged.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The technician's user ID.
+</ParamField>
+
+### Request body
+
+Accepts the same fields as [Create technician](#create-technician). All fields are optional on update.
+
+### Response
+
+Returns `200 OK` with the updated technician object.
+
+<ResponseField name="technician" type="object">
+  Updated technician object.
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Technician not found. |
+| `409` | A user with that email address already exists. |
+| `500` | Internal server error. |
+
+---
+
+## Delete technician
+
+<br />
+
+**`DELETE /api/admin/technicians/:id`**
+
+Permanently deletes a technician account.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The technician's user ID.
+</ParamField>
+
+### Response
+
+Returns `204 No Content` on success with an empty body.
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Technician not found. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request DELETE \
+  --url https://your-api.example.com/api/admin/technicians/5 \
+  --header 'Authorization: Bearer <token>'
+```
+
+</CodeGroup>

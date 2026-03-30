@@ -1,0 +1,319 @@
+---
+title: Fleets
+description: Create and manage fleets, and retrieve the admin dashboard summary. All endpoints require an admin role.
+---
+
+<Note>All endpoints on this page are protected. Requests must include a valid JWT and the authenticated user must have the `admin` role.</Note>
+
+## Dashboard summary
+
+**`GET /api/admin/dashboard`**
+
+Returns a high-level summary of the entire fleet operation, plus a list of upcoming mandatory maintenance items.
+
+### Response
+
+<ResponseField name="summary" type="object">
+  <Expandable title="Summary properties">
+    <ResponseField name="fleets" type="number">Total number of fleets.</ResponseField>
+    <ResponseField name="vehicles" type="number">Total number of vehicles.</ResponseField>
+    <ResponseField name="activeAssignments" type="number">Number of assignments with `status: active`.</ResponseField>
+    <ResponseField name="inspections" type="number">Total number of inspection records.</ResponseField>
+    <ResponseField name="maintenanceRecords" type="number">Total number of vehicle maintenance records.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="upcomingMandatory" type="object[]">
+  Up to 10 mandatory maintenance records ordered by next due date (soonest first), each including the associated vehicle and maintenance type.
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-api.example.com/api/admin/dashboard \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json 200
+{
+  "summary": {
+    "fleets": 3,
+    "vehicles": 12,
+    "activeAssignments": 5,
+    "inspections": 47,
+    "maintenanceRecords": 18
+  },
+  "upcomingMandatory": []
+}
+```
+
+</CodeGroup>
+
+---
+
+## List fleets
+
+<br />
+
+**`GET /api/admin/fleets`**
+
+Returns all fleets ordered by creation date (newest first), each including its associated vehicles and admin user.
+
+### Response
+
+<ResponseField name="fleets" type="object[]">
+  <Expandable title="Fleet properties">
+    <ResponseField name="id" type="number">Unique fleet ID.</ResponseField>
+    <ResponseField name="name" type="string">Fleet name.</ResponseField>
+    <ResponseField name="description" type="string">Optional description.</ResponseField>
+    <ResponseField name="adminId" type="number">ID of the admin user who owns this fleet.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 creation timestamp.</ResponseField>
+    <ResponseField name="admin" type="object">
+      <Expandable title="Admin properties">
+        <ResponseField name="id" type="number">Admin user ID.</ResponseField>
+        <ResponseField name="name" type="string">Admin display name.</ResponseField>
+        <ResponseField name="email" type="string">Admin email address.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="Vehicles" type="object[]">Array of vehicle objects belonging to this fleet.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-api.example.com/api/admin/fleets \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json 200
+{
+  "fleets": [
+    {
+      "id": 1,
+      "name": "Northern Region",
+      "description": "Vehicles assigned to northern operations",
+      "adminId": 2,
+      "created_at": "2024-01-15T10:30:00.000Z",
+      "admin": {
+        "id": 2,
+        "name": "Jane Smith",
+        "email": "jane@example.com"
+      },
+      "Vehicles": []
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+## Create fleet
+
+<br />
+
+**`POST /api/admin/fleets`**
+
+Creates a new fleet. If `adminId` is omitted, the authenticated admin's ID is used.
+
+### Request body
+
+<ParamField body="name" type="string" required>
+  Fleet name.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description of the fleet.
+</ParamField>
+
+<ParamField body="adminId" type="number">
+  ID of the admin user to assign as fleet owner. Defaults to the authenticated user's ID.
+</ParamField>
+
+### Response
+
+Returns `201 Created` with the created fleet object.
+
+<ResponseField name="fleet" type="object">
+  <Expandable title="Fleet properties">
+    <ResponseField name="id" type="number">Assigned fleet ID.</ResponseField>
+    <ResponseField name="name" type="string">Fleet name.</ResponseField>
+    <ResponseField name="description" type="string">Fleet description.</ResponseField>
+    <ResponseField name="adminId" type="number">Owning admin user ID.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 creation timestamp.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed — `name` is missing or invalid. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-api.example.com/api/admin/fleets \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "name": "Northern Region",
+    "description": "Vehicles assigned to northern operations"
+  }'
+```
+
+```json 201
+{
+  "fleet": {
+    "id": 1,
+    "name": "Northern Region",
+    "description": "Vehicles assigned to northern operations",
+    "adminId": 2,
+    "created_at": "2024-01-15T10:30:00.000Z"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## Get fleet
+
+<br />
+
+**`GET /api/admin/fleets/:id`**
+
+Returns a single fleet by ID, including its vehicles and admin user.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The fleet ID.
+</ParamField>
+
+### Response
+
+<ResponseField name="fleet" type="object">
+  Fleet object with the same shape as described in [List fleets](#list-fleets).
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Fleet not found. |
+| `500` | Internal server error. |
+
+---
+
+## Update fleet
+
+<br />
+
+**`PUT /api/admin/fleets/:id`**
+
+Updates an existing fleet's properties.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The fleet ID.
+</ParamField>
+
+### Request body
+
+<ParamField body="name" type="string" required>
+  Fleet name.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Fleet description.
+</ParamField>
+
+<ParamField body="adminId" type="number">
+  ID of the admin user to assign as fleet owner.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with the updated fleet object.
+
+<ResponseField name="fleet" type="object">
+  Updated fleet object.
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Fleet not found. |
+| `500` | Internal server error. |
+
+---
+
+## Delete fleet
+
+<br />
+
+**`DELETE /api/admin/fleets/:id`**
+
+Permanently deletes a fleet.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The fleet ID.
+</ParamField>
+
+### Response
+
+Returns `204 No Content` on success with an empty body.
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Fleet not found. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request DELETE \
+  --url https://your-api.example.com/api/admin/fleets/1 \
+  --header 'Authorization: Bearer <token>'
+```
+
+</CodeGroup>

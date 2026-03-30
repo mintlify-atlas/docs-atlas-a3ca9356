@@ -1,0 +1,119 @@
+{
+  "projectType": "saas",
+  "projectName": "Fleet Management System",
+  "projectDescription": "A full-stack fleet management platform with a Node.js/Express REST API, a React Native mobile app for technicians, and an Electron desktop app for fleet administrators.",
+  "theme": "aspen",
+  "primaryColor": "#1E40AF",
+  "lightColor": "#DBEAFE",
+  "darkColor": "#1E3A8A",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment",
+              "configuration/database",
+              "configuration/email"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker",
+              "deployment/staging",
+              "deployment/production"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "User Guides",
+        "groups": [
+          {
+            "group": "Admin Desktop App",
+            "pages": [
+              "guides/admin/overview",
+              "guides/admin/fleets-vehicles",
+              "guides/admin/assignments",
+              "guides/admin/maintenance"
+            ]
+          },
+          {
+            "group": "Technician Mobile App",
+            "pages": [
+              "guides/technician/overview",
+              "guides/technician/inspections",
+              "guides/technician/maintenance-status"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Resources",
+            "pages": [
+              "api/fleets",
+              "api/vehicles",
+              "api/assignments",
+              "api/technicians",
+              "api/inspections",
+              "api/maintenance"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Fleet and vehicle CRUD with document uploads (insurance, registration)",
+    "Role-based access control (admin and technician roles) via JWT",
+    "Vehicle-to-technician assignment management with business-rule enforcement",
+    "Technician mobile app (React Native/Expo) for vehicle inspection with 4-photo capture",
+    "Automated PDF inspection report generation and email notification to fleet admin",
+    "Preventive and mandatory maintenance tracking with odometer-based scheduling",
+    "Admin desktop app (Electron + React) with dashboard, fleet, vehicle, and maintenance management",
+    "Technician CRUD from mobile app with photo uploads (driver license, profile photo)",
+    "CI/CD pipeline with staging validation and protected production deployment via SSH/Docker"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/login",
+    "GET /api/auth/me",
+    "GET /api/technician/assigned-vehicle",
+    "POST /api/inspections",
+    "GET /api/inspections",
+    "GET /api/vehicles/:vehicleId/maintenance/status",
+    "POST /api/vehicles/:vehicleId/maintenance/complete",
+    "GET /api/admin/dashboard",
+    "GET|POST /api/admin/fleets",
+    "GET|PUT|DELETE /api/admin/fleets/:id",
+    "GET|POST /api/admin/vehicles",
+    "GET|PUT|DELETE /api/admin/vehicles/:id",
+    "GET|POST /api/admin/assignments",
+    "PATCH /api/admin/assignments/:id/return",
+    "GET|POST /api/admin/technicians",
+    "GET|PUT|DELETE /api/admin/technicians/:id",
+    "GET|POST /api/admin/maintenance-types",
+    "PUT|DELETE /api/admin/maintenance-types/:id",
+    "POST /api/admin/vehicles/:vehicleId/maintenance",
+    "DELETE /api/admin/vehicle-maintenance/:id"
+  ]
+}

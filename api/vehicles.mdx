@@ -1,0 +1,311 @@
+---
+title: Vehicles
+description: Create and manage vehicles within fleets. All endpoints require an admin role.
+---
+
+<Note>All vehicle endpoints are protected. Requests must include a valid JWT and the authenticated user must have the `admin` role.</Note>
+
+<Note>Endpoints that accept file uploads (`POST /api/admin/vehicles` and `PUT /api/admin/vehicles/:id`) must use `multipart/form-data` encoding. All other endpoints accept `application/json`.</Note>
+
+## List vehicles
+
+<br />
+
+**`GET /api/admin/vehicles`**
+
+Returns all vehicles ordered by creation date (newest first). Use the optional `fleetId` query parameter to filter by fleet.
+
+### Query parameters
+
+<ParamField query="fleetId" type="number">
+  Filter results to vehicles belonging to this fleet ID.
+</ParamField>
+
+### Response
+
+<ResponseField name="vehicles" type="object[]">
+  <Expandable title="Vehicle properties">
+    <ResponseField name="id" type="number">Unique vehicle ID.</ResponseField>
+    <ResponseField name="fleetId" type="number">ID of the fleet this vehicle belongs to.</ResponseField>
+    <ResponseField name="brand" type="string">Vehicle manufacturer (e.g., `"Toyota"`).</ResponseField>
+    <ResponseField name="model" type="string">Vehicle model name.</ResponseField>
+    <ResponseField name="year" type="number">Model year.</ResponseField>
+    <ResponseField name="licensePlate" type="string">License plate number (always uppercased).</ResponseField>
+    <ResponseField name="licenseStatus" type="string">License status: `active` or `expired`.</ResponseField>
+    <ResponseField name="odometerUnit" type="string">Odometer unit: `km` or `mi`.</ResponseField>
+    <ResponseField name="maintenanceInterval" type="number">Distance between scheduled maintenance events (in the vehicle's odometer unit). Defaults to `5000`.</ResponseField>
+    <ResponseField name="insuranceExpiry" type="string">Insurance expiry date in `YYYY-MM-DD` format.</ResponseField>
+    <ResponseField name="insuranceDocUrl" type="string">Server path to the uploaded insurance document.</ResponseField>
+    <ResponseField name="registrationDocUrl" type="string">Server path to the uploaded registration document.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 creation timestamp.</ResponseField>
+    <ResponseField name="Fleet" type="object">
+      <Expandable title="Fleet properties">
+        <ResponseField name="id" type="number">Fleet ID.</ResponseField>
+        <ResponseField name="name" type="string">Fleet name.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="Assignments" type="object[]">Active and historical assignments for this vehicle.</ResponseField>
+    <ResponseField name="Inspections" type="object[]">Inspections recorded for this vehicle.</ResponseField>
+    <ResponseField name="VehicleMaintenances" type="object[]">Maintenance records, each including a nested `MaintenanceType`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL — all vehicles
+curl --request GET \
+  --url https://your-api.example.com/api/admin/vehicles \
+  --header 'Authorization: Bearer <token>'
+```
+
+```bash cURL — filtered by fleet
+curl --request GET \
+  --url 'https://your-api.example.com/api/admin/vehicles?fleetId=3' \
+  --header 'Authorization: Bearer <token>'
+```
+
+</CodeGroup>
+
+---
+
+## Create vehicle
+
+<br />
+
+**`POST /api/admin/vehicles`**
+
+Creates a new vehicle. Send the request as `multipart/form-data` to optionally attach document files.
+
+### Request body
+
+<ParamField body="brand" type="string" required>
+  Vehicle manufacturer.
+</ParamField>
+
+<ParamField body="model" type="string" required>
+  Vehicle model name.
+</ParamField>
+
+<ParamField body="licensePlate" type="string" required>
+  License plate number. Stored in uppercase.
+</ParamField>
+
+<ParamField body="fleetId" type="number" required>
+  ID of the fleet this vehicle belongs to.
+</ParamField>
+
+<ParamField body="year" type="number">
+  Model year (e.g., `2023`).
+</ParamField>
+
+<ParamField body="licenseStatus" type="string" default="active">
+  License status. One of `active` or `expired`.
+</ParamField>
+
+<ParamField body="odometerUnit" type="string" default="km">
+  Odometer unit. One of `km` or `mi`.
+</ParamField>
+
+<ParamField body="maintenanceInterval" type="number" default="5000">
+  Distance between scheduled maintenance events.
+</ParamField>
+
+<ParamField body="insuranceExpiry" type="string">
+  Insurance expiry date. Accepted formats: `YYYY-MM-DD` or `DD-MM-YYYY`.
+</ParamField>
+
+<ParamField body="insurance_doc" type="file">
+  Insurance document file upload (multipart field name: `insurance_doc`).
+</ParamField>
+
+<ParamField body="registration_doc" type="file">
+  Registration document file upload (multipart field name: `registration_doc`).
+</ParamField>
+
+### Response
+
+Returns `201 Created` with the new vehicle object.
+
+<ResponseField name="vehicle" type="object">
+  The created vehicle with all fields as described in [List vehicles](#list-vehicles).
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed — required fields missing or invalid values. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL — with file upload
+curl --request POST \
+  --url https://your-api.example.com/api/admin/vehicles \
+  --header 'Authorization: Bearer <token>' \
+  --form 'brand=Toyota' \
+  --form 'model=Hilux' \
+  --form 'year=2023' \
+  --form 'licensePlate=ABC-1234' \
+  --form 'fleetId=1' \
+  --form 'odometerUnit=km' \
+  --form 'maintenanceInterval=5000' \
+  --form 'insuranceExpiry=2025-12-31' \
+  --form 'insurance_doc=@/path/to/insurance.pdf' \
+  --form 'registration_doc=@/path/to/registration.pdf'
+```
+
+```json 201
+{
+  "vehicle": {
+    "id": 42,
+    "fleetId": 1,
+    "brand": "Toyota",
+    "model": "Hilux",
+    "year": 2023,
+    "licensePlate": "ABC-1234",
+    "licenseStatus": "active",
+    "odometerUnit": "km",
+    "maintenanceInterval": 5000,
+    "insuranceExpiry": "2025-12-31",
+    "insuranceDocUrl": "/uploads/vehicles/1705315800000-insurance.pdf",
+    "registrationDocUrl": "/uploads/vehicles/1705315800001-registration.pdf",
+    "created_at": "2024-01-15T10:30:00.000Z"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## Get vehicle
+
+<br />
+
+**`GET /api/admin/vehicles/:id`**
+
+Returns a single vehicle by ID along with its current maintenance status.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The vehicle ID.
+</ParamField>
+
+### Response
+
+<ResponseField name="vehicle" type="object">
+  Vehicle object with the same shape as described in [List vehicles](#list-vehicles).
+</ResponseField>
+
+<ResponseField name="maintenanceStatus" type="object">
+  <Expandable title="Maintenance status properties">
+    <ResponseField name="preventive" type="object">Summary of preventive maintenance items.</ResponseField>
+    <ResponseField name="mandatory" type="object">
+      <Expandable title="Mandatory maintenance">
+        <ResponseField name="requiresAttention" type="boolean">
+          `true` if any mandatory maintenance item is overdue.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Vehicle not found. |
+| `500` | Internal server error. |
+
+---
+
+## Update vehicle
+
+<br />
+
+**`PUT /api/admin/vehicles/:id`**
+
+Updates an existing vehicle. Send as `multipart/form-data` when uploading new document files.
+
+File fields are optional on update. If a file field is omitted, the existing stored URL is preserved. Pass an explicit empty string for `insuranceDocUrl` or `registrationDocUrl` in the body to clear the stored URL without uploading a new file.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The vehicle ID.
+</ParamField>
+
+### Request body
+
+Accepts the same fields as [Create vehicle](#create-vehicle). All fields are optional on update.
+
+### Response
+
+Returns `200 OK` with the updated vehicle object.
+
+<ResponseField name="vehicle" type="object">
+  Updated vehicle object.
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Vehicle not found. |
+| `500` | Internal server error. |
+
+---
+
+## Delete vehicle
+
+<br />
+
+**`DELETE /api/admin/vehicles/:id`**
+
+Permanently deletes a vehicle.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The vehicle ID.
+</ParamField>
+
+### Response
+
+Returns `204 No Content` on success with an empty body.
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Vehicle not found. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request DELETE \
+  --url https://your-api.example.com/api/admin/vehicles/42 \
+  --header 'Authorization: Bearer <token>'
+```
+
+</CodeGroup>

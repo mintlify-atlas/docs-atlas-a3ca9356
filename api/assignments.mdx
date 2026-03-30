@@ -1,0 +1,229 @@
+---
+title: Assignments
+description: Manage vehicle-to-technician assignments. All endpoints require an admin role.
+---
+
+<Note>All assignment endpoints are protected. Requests must include a valid JWT and the authenticated user must have the `admin` role.</Note>
+
+## Business rules
+
+<Warning>
+Only one active assignment is permitted per vehicle and per technician at a time. Attempting to create a second active assignment for either party returns `409 Conflict`.
+</Warning>
+
+- A vehicle may not have more than one `active` assignment simultaneously.
+- A technician may not have more than one `active` assignment simultaneously.
+- Use the [return endpoint](#return-assignment) to mark an assignment as `returned` before creating a new one.
+
+---
+
+## List assignments
+
+<br />
+
+**`GET /api/admin/assignments`**
+
+Returns all assignments ordered by assigned date (newest first), each including the assigned vehicle and technician.
+
+### Query parameters
+
+<ParamField query="status" type="string">
+  Filter by assignment status. One of `active` or `returned`. If omitted, all assignments are returned.
+</ParamField>
+
+### Response
+
+<ResponseField name="assignments" type="object[]">
+  <Expandable title="Assignment properties">
+    <ResponseField name="id" type="number">Unique assignment ID.</ResponseField>
+    <ResponseField name="vehicleId" type="number">ID of the assigned vehicle.</ResponseField>
+    <ResponseField name="technicianId" type="number">ID of the assigned technician.</ResponseField>
+    <ResponseField name="assignedDate" type="string">ISO 8601 timestamp when the assignment was created.</ResponseField>
+    <ResponseField name="status" type="string">Assignment status: `active` or `returned`.</ResponseField>
+    <ResponseField name="Vehicle" type="object">Full vehicle object.</ResponseField>
+    <ResponseField name="technician" type="object">
+      <Expandable title="Technician properties">
+        <ResponseField name="id" type="number">Technician user ID.</ResponseField>
+        <ResponseField name="name" type="string">Technician display name.</ResponseField>
+        <ResponseField name="email" type="string">Technician email address.</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL — all assignments
+curl --request GET \
+  --url https://your-api.example.com/api/admin/assignments \
+  --header 'Authorization: Bearer <token>'
+```
+
+```bash cURL — active only
+curl --request GET \
+  --url 'https://your-api.example.com/api/admin/assignments?status=active' \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json 200
+{
+  "assignments": [
+    {
+      "id": 7,
+      "vehicleId": 42,
+      "technicianId": 5,
+      "assignedDate": "2024-01-15T10:30:00.000Z",
+      "status": "active",
+      "Vehicle": { "id": 42, "brand": "Toyota", "model": "Hilux" },
+      "technician": {
+        "id": 5,
+        "name": "Carlos López",
+        "email": "carlos@example.com"
+      }
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+## Create assignment
+
+<br />
+
+**`POST /api/admin/assignments`**
+
+Assigns a vehicle to a technician. Both must be free of any existing active assignment.
+
+### Request body
+
+<ParamField body="vehicleId" type="number" required>
+  ID of the vehicle to assign.
+</ParamField>
+
+<ParamField body="technicianId" type="number" required>
+  ID of the technician to assign.
+</ParamField>
+
+### Response
+
+Returns `201 Created` with the new assignment object.
+
+<ResponseField name="assignment" type="object">
+  <Expandable title="Assignment properties">
+    <ResponseField name="id" type="number">Assigned ID.</ResponseField>
+    <ResponseField name="vehicleId" type="number">Vehicle ID.</ResponseField>
+    <ResponseField name="technicianId" type="number">Technician user ID.</ResponseField>
+    <ResponseField name="assignedDate" type="string">ISO 8601 creation timestamp.</ResponseField>
+    <ResponseField name="status" type="string">Always `active` on creation.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed — `vehicleId` or `technicianId` missing. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `409` | The vehicle or technician already has an active assignment. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-api.example.com/api/admin/assignments \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "vehicleId": 42,
+    "technicianId": 5
+  }'
+```
+
+```json 201
+{
+  "assignment": {
+    "id": 7,
+    "vehicleId": 42,
+    "technicianId": 5,
+    "assignedDate": "2024-01-15T10:30:00.000Z",
+    "status": "active"
+  }
+}
+```
+
+```json 409
+{
+  "message": "Vehicle already has an active assignment."
+}
+```
+
+</CodeGroup>
+
+---
+
+## Return assignment
+
+<br />
+
+**`PATCH /api/admin/assignments/:id/return`**
+
+Marks an assignment as `returned`, releasing both the vehicle and technician for new assignments.
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The assignment ID.
+</ParamField>
+
+### Response
+
+Returns `200 OK` with the updated assignment object.
+
+<ResponseField name="assignment" type="object">
+  Updated assignment with `status` set to `returned`.
+</ResponseField>
+
+### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Assignment not found. |
+| `409` | Assignment is already returned. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request PATCH \
+  --url https://your-api.example.com/api/admin/assignments/7/return \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json 200
+{
+  "assignment": {
+    "id": 7,
+    "vehicleId": 42,
+    "technicianId": 5,
+    "assignedDate": "2024-01-15T10:30:00.000Z",
+    "status": "returned"
+  }
+}
+```
+
+</CodeGroup>

@@ -1,0 +1,213 @@
+---
+title: Authentication
+description: Authenticate with the Fleet Management API using JWT tokens.
+---
+
+All authenticated endpoints require a valid JWT token obtained from the login endpoint. Tokens are signed with HS256 and expire after 8 hours.
+
+## Login
+
+Obtain a token by submitting valid credentials.
+
+```
+POST /api/auth/login
+```
+
+### Request body
+
+<ParamField body="email" type="string" required>
+  A valid email address for the account.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The account password.
+</ParamField>
+
+### Response
+
+<ResponseField name="token" type="string" required>
+  Signed JWT to use on subsequent requests.
+</ResponseField>
+
+<ResponseField name="user" type="object" required>
+  <Expandable title="properties" defaultOpen>
+    <ResponseField name="id" type="number" required>
+      Unique user identifier.
+    </ResponseField>
+    <ResponseField name="name" type="string" required>
+      Full name of the user.
+    </ResponseField>
+    <ResponseField name="email" type="string" required>
+      Email address of the user.
+    </ResponseField>
+    <ResponseField name="role" type="string" required>
+      Role of the user. One of `admin` or `technician`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Note>
+  Tokens expire after **8 hours**. After expiry, the client must log in again to obtain a new token.
+</Note>
+
+<Tabs>
+  <Tab title="Request">
+    ```bash
+    curl --request POST \
+      --url https://your-domain.com/api/auth/login \
+      --header 'Content-Type: application/json' \
+      --data '{
+        "email": "technician@example.com",
+        "password": "s3cur3p@ss"
+      }'
+    ```
+  </Tab>
+  <Tab title="Response">
+    ```json
+    {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "user": {
+        "id": 42,
+        "name": "Jane Smith",
+        "email": "technician@example.com",
+        "role": "technician"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Using the token
+
+Pass the token as a `Bearer` token in the `Authorization` header on every authenticated request.
+
+```bash
+curl --request GET \
+  --url https://your-domain.com/api/auth/me \
+  --header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+```
+
+## Get current user
+
+Returns the profile of the authenticated user.
+
+```
+GET /api/auth/me
+```
+
+**Requires:** `Authorization: Bearer <token>`
+
+### Response
+
+<ResponseField name="user" type="object" required>
+  <Expandable title="properties" defaultOpen>
+    <ResponseField name="id" type="number" required>
+      Unique user identifier.
+    </ResponseField>
+    <ResponseField name="name" type="string" required>
+      Full name of the user.
+    </ResponseField>
+    <ResponseField name="email" type="string" required>
+      Email address of the user.
+    </ResponseField>
+    <ResponseField name="role" type="string" required>
+      Role of the user. One of `admin` or `technician`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Tabs>
+  <Tab title="Request">
+    ```bash
+    curl --request GET \
+      --url https://your-domain.com/api/auth/me \
+      --header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+    ```
+  </Tab>
+  <Tab title="Response">
+    ```json
+    {
+      "user": {
+        "id": 42,
+        "name": "Jane Smith",
+        "email": "technician@example.com",
+        "role": "technician"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Get assigned vehicle (technician only)
+
+Returns the active vehicle assignment for the authenticated technician, including vehicle details and maintenance status.
+
+```
+GET /api/technician/assigned-vehicle
+```
+
+**Requires:** `Authorization: Bearer <token>` with role `technician`
+
+### Response
+
+<ResponseField name="assignment" type="object" required>
+  <Expandable title="properties" defaultOpen>
+    <ResponseField name="id" type="number" required>
+      Assignment identifier.
+    </ResponseField>
+    <ResponseField name="status" type="string" required>
+      Current assignment status. Value is `active`.
+    </ResponseField>
+    <ResponseField name="assignedDate" type="string" required>
+      ISO 8601 date when the vehicle was assigned to this technician.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="vehicle" type="object" required>
+  Full vehicle record including fleet information, inspection history, and maintenance records.
+</ResponseField>
+
+<ResponseField name="maintenanceStatus" type="object" required>
+  Computed maintenance status for the vehicle based on current mileage and maintenance history.
+</ResponseField>
+
+<Tabs>
+  <Tab title="Request">
+    ```bash
+    curl --request GET \
+      --url https://your-domain.com/api/technician/assigned-vehicle \
+      --header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+    ```
+  </Tab>
+  <Tab title="Response">
+    ```json
+    {
+      "assignment": {
+        "id": 7,
+        "status": "active",
+        "assignedDate": "2026-03-01T08:00:00.000Z"
+      },
+      "vehicle": {
+        "id": 3,
+        "plate": "XYZ-1234",
+        "model": "Ford Transit",
+        "year": 2022
+      },
+      "maintenanceStatus": {
+        "preventive": "up-to-date",
+        "mandatory": "due"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Error codes
+
+| Status | Message | Description |
+|--------|---------|-------------|
+| `401` | `Missing token` | The `Authorization` header was not provided or does not contain a Bearer token. |
+| `401` | `Invalid token` | The token is malformed, has been tampered with, or has expired. |
+| `401` | `Credenciales invalidas` | The email or password supplied to `POST /api/auth/login` is incorrect. |
+| `403` | `Forbidden` | The authenticated user's role does not have permission to access the requested endpoint. |

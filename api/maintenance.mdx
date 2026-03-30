@@ -1,0 +1,560 @@
+---
+title: Maintenance
+description: Manage maintenance types, assign and complete vehicle maintenance records.
+---
+
+The Maintenance API is split into two areas:
+
+- **Maintenance types** — admin-only CRUD for the catalog of maintenance categories.
+- **Vehicle maintenance** — assign maintenance to vehicles, query status, and mark items as complete.
+
+---
+
+## Maintenance types
+
+Maintenance types form the catalog used when assigning preventive maintenance to a vehicle.
+
+<Note>All maintenance type endpoints require an admin role.</Note>
+
+### List maintenance types
+
+**`GET /api/admin/maintenance-types`**
+
+Returns all maintenance types ordered alphabetically by name.
+
+#### Response
+
+<ResponseField name="maintenanceTypes" type="object[]">
+  <Expandable title="Maintenance type properties">
+    <ResponseField name="id" type="number">Unique maintenance type ID.</ResponseField>
+    <ResponseField name="name" type="string">Type name (unique).</ResponseField>
+    <ResponseField name="description" type="string">Optional description.</ResponseField>
+    <ResponseField name="isActive" type="boolean">Whether this type is active. Defaults to `true`.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 creation timestamp.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://your-api.example.com/api/admin/maintenance-types \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json 200
+{
+  "maintenanceTypes": [
+    {
+      "id": 1,
+      "name": "Oil Change",
+      "description": "Engine oil and filter replacement",
+      "isActive": true,
+      "created_at": "2024-01-10T08:00:00.000Z"
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+---
+
+### Create maintenance type
+
+**`POST /api/admin/maintenance-types`**
+
+Creates a new maintenance type.
+
+#### Request body
+
+<ParamField body="name" type="string" required>
+  Type name. Must be unique.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description of what this maintenance type covers.
+</ParamField>
+
+<ParamField body="isActive" type="boolean" default="true">
+  Whether this maintenance type is currently active. Inactive types remain in the catalog but can be filtered out. Defaults to `true`.
+</ParamField>
+
+#### Response
+
+Returns `201 Created` with the new maintenance type object.
+
+<ResponseField name="maintenanceType" type="object">
+  Created maintenance type.
+</ResponseField>
+
+#### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed — `name` is missing. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-api.example.com/api/admin/maintenance-types \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "name": "Oil Change",
+    "description": "Engine oil and filter replacement"
+  }'
+```
+
+```json 201
+{
+  "maintenanceType": {
+    "id": 1,
+    "name": "Oil Change",
+    "description": "Engine oil and filter replacement",
+    "isActive": true,
+    "created_at": "2024-01-10T08:00:00.000Z"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+### Update maintenance type
+
+**`PUT /api/admin/maintenance-types/:id`**
+
+Updates a maintenance type's name or description.
+
+#### Path parameters
+
+<ParamField path="id" type="number" required>
+  The maintenance type ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="name" type="string" required>
+  Updated type name.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Updated description.
+</ParamField>
+
+<ParamField body="isActive" type="boolean">
+  Set to `false` to deactivate this maintenance type.
+</ParamField>
+
+#### Response
+
+Returns `200 OK` with the updated maintenance type.
+
+<ResponseField name="maintenanceType" type="object">
+  Updated maintenance type.
+</ResponseField>
+
+#### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Maintenance type not found. |
+| `500` | Internal server error. |
+
+---
+
+### Delete maintenance type
+
+**`DELETE /api/admin/maintenance-types/:id`**
+
+Permanently deletes a maintenance type.
+
+#### Path parameters
+
+<ParamField path="id" type="number" required>
+  The maintenance type ID.
+</ParamField>
+
+#### Response
+
+Returns `204 No Content` on success with an empty body.
+
+#### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Maintenance type not found. |
+| `500` | Internal server error. |
+
+---
+
+## Vehicle maintenance
+
+### Assign maintenance to vehicle
+
+**`POST /api/admin/vehicles/:vehicleId/maintenance`**
+
+Assigns a maintenance record to a vehicle. Supports two modes:
+
+- **Preventive** — linked to a maintenance type, tracks the last service and schedules the next.
+- **Mandatory** — not linked to a type, blocks inspections until completed.
+
+<Note>Requires the `admin` role.</Note>
+
+#### Path parameters
+
+<ParamField path="vehicleId" type="number" required>
+  The vehicle ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="isPreventive" type="boolean" required>
+  `true` for preventive maintenance, `false` for mandatory maintenance.
+</ParamField>
+
+<ParamField body="maintenanceTypeId" type="number">
+  ID of the maintenance type. Required when `isPreventive` is `true`.
+</ParamField>
+
+<ParamField body="lastPerformedDate" type="string">
+  Date the maintenance was last performed (`YYYY-MM-DD`). Used when `isPreventive` is `true`.
+</ParamField>
+
+<ParamField body="lastPerformedMileage" type="number">
+  Odometer reading at last service. Used when `isPreventive` is `true`. Defaults to `0`.
+</ParamField>
+
+<ParamField body="nextDueDate" type="string">
+  Date the maintenance is next due (`YYYY-MM-DD`).
+</ParamField>
+
+<ParamField body="nextDueMileage" type="number">
+  Odometer reading at which maintenance is next due.
+</ParamField>
+
+#### Response
+
+Returns `201 Created` with the new maintenance record.
+
+<ResponseField name="maintenance" type="object">
+  <Expandable title="Vehicle maintenance record">
+    <ResponseField name="id" type="number">Record ID.</ResponseField>
+    <ResponseField name="vehicleId" type="number">Vehicle ID.</ResponseField>
+    <ResponseField name="maintenanceTypeId" type="number">Maintenance type ID (preventive only).</ResponseField>
+    <ResponseField name="isPreventive" type="boolean">Whether this is a preventive maintenance item.</ResponseField>
+    <ResponseField name="lastPerformedDate" type="string">Date of last service (`YYYY-MM-DD`).</ResponseField>
+    <ResponseField name="lastPerformedMileage" type="number">Mileage at last service.</ResponseField>
+    <ResponseField name="nextDueDate" type="string">Next due date (`YYYY-MM-DD`).</ResponseField>
+    <ResponseField name="nextDueMileage" type="number">Mileage threshold for next service.</ResponseField>
+    <ResponseField name="assignedByAdminId" type="number">ID of the admin who created this record.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 creation timestamp.</ResponseField>
+    <ResponseField name="updated_at" type="string">ISO 8601 last update timestamp.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed — required fields missing or invalid. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Vehicle not found. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL — preventive maintenance
+curl --request POST \
+  --url https://your-api.example.com/api/admin/vehicles/42/maintenance \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "isPreventive": true,
+    "maintenanceTypeId": 1,
+    "lastPerformedDate": "2024-01-01",
+    "lastPerformedMileage": 10000,
+    "nextDueDate": "2024-07-01",
+    "nextDueMileage": 15000
+  }'
+```
+
+```bash cURL — mandatory maintenance
+curl --request POST \
+  --url https://your-api.example.com/api/admin/vehicles/42/maintenance \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "isPreventive": false,
+    "nextDueDate": "2024-03-01",
+    "nextDueMileage": 12000
+  }'
+```
+
+```json 201
+{
+  "maintenance": {
+    "id": 9,
+    "vehicleId": 42,
+    "maintenanceTypeId": 1,
+    "isPreventive": true,
+    "lastPerformedDate": "2024-01-01",
+    "lastPerformedMileage": 10000,
+    "nextDueDate": "2024-07-01",
+    "nextDueMileage": 15000,
+    "assignedByAdminId": 2,
+    "created_at": "2024-01-15T10:30:00.000Z",
+    "updated_at": "2024-01-15T10:30:00.000Z"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+### Remove vehicle maintenance record
+
+**`DELETE /api/admin/vehicle-maintenance/:id`**
+
+Permanently removes a maintenance record from a vehicle.
+
+<Note>Requires the `admin` role.</Note>
+
+#### Path parameters
+
+<ParamField path="id" type="number" required>
+  The vehicle maintenance record ID.
+</ParamField>
+
+#### Response
+
+Returns `204 No Content` on success with an empty body.
+
+#### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `admin` role. |
+| `404` | Maintenance record not found. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request DELETE \
+  --url https://your-api.example.com/api/admin/vehicle-maintenance/9 \
+  --header 'Authorization: Bearer <token>'
+```
+
+</CodeGroup>
+
+---
+
+### Get vehicle maintenance status
+
+**`GET /api/vehicles/:vehicleId/maintenance/status`**
+
+Returns the maintenance status for a vehicle. Optionally pass the current mileage to get mileage-based overdue calculations.
+
+Requires a valid JWT. No admin role restriction — technicians and admins may both call this endpoint.
+
+#### Path parameters
+
+<ParamField path="vehicleId" type="number" required>
+  The vehicle ID.
+</ParamField>
+
+#### Query parameters
+
+<ParamField query="currentMileage" type="number">
+  Current odometer reading. When provided, the response includes mileage-based overdue checks for preventive maintenance items.
+</ParamField>
+
+#### Response
+
+<ResponseField name="status" type="object">
+  <Expandable title="Maintenance status properties">
+    <ResponseField name="preventive" type="object">
+      Summary of all preventive maintenance items and their due status.
+    </ResponseField>
+    <ResponseField name="mandatory" type="object">
+      <Expandable title="Mandatory maintenance summary">
+        <ResponseField name="requiresAttention" type="boolean">
+          `true` if any mandatory item is overdue by date or mileage.
+        </ResponseField>
+        <ResponseField name="items" type="object[]">List of mandatory maintenance items.</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Errors
+
+| Status | Description |
+|--------|-------------|
+| `401` | Missing or invalid JWT. |
+| `404` | Vehicle not found. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url 'https://your-api.example.com/api/vehicles/42/maintenance/status?currentMileage=15230' \
+  --header 'Authorization: Bearer <token>'
+```
+
+```json 200
+{
+  "status": {
+    "preventive": {
+      "items": [
+        {
+          "id": 9,
+          "maintenanceTypeId": 1,
+          "nextDueDate": "2024-07-01",
+          "nextDueMileage": 15000,
+          "isOverdue": true
+        }
+      ]
+    },
+    "mandatory": {
+      "requiresAttention": false,
+      "items": []
+    }
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+### Complete maintenance
+
+**`POST /api/vehicles/:vehicleId/maintenance/complete`**
+
+Marks a maintenance item as completed for a vehicle, updating `lastPerformedDate` and `lastPerformedMileage`.
+
+Requires a valid JWT and the `technician` or `admin` role.
+
+#### Path parameters
+
+<ParamField path="vehicleId" type="number" required>
+  The vehicle ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="completedDate" type="string" required>
+  Date the maintenance was completed (`YYYY-MM-DD` ISO 8601 format).
+</ParamField>
+
+<ParamField body="completedMileage" type="number" required>
+  Odometer reading at time of completion (non-negative integer).
+</ParamField>
+
+<ParamField body="maintenanceId" type="number">
+  ID of the specific `VehicleMaintenance` record to mark complete. If omitted, `isPreventive` must be provided so the system can find or create the record.
+</ParamField>
+
+<ParamField body="isPreventive" type="boolean">
+  Required when `maintenanceId` is not provided. `true` for preventive, `false` for mandatory.
+</ParamField>
+
+<ParamField body="maintenanceTypeId" type="number">
+  Maintenance type ID. Used when `isPreventive` is `true` and `maintenanceId` is not provided.
+</ParamField>
+
+<ParamField body="workshopSuggestedDate" type="string">
+  Workshop-suggested next due date (`YYYY-MM-DD`). Overrides the stored `nextDueDate` if provided.
+</ParamField>
+
+<ParamField body="completionNotes" type="string">
+  Free-text notes about the completion (e.g., parts replaced, observations).
+</ParamField>
+
+#### Response
+
+Returns `200 OK` with the updated maintenance record.
+
+<ResponseField name="maintenance" type="object">
+  Updated vehicle maintenance record with refreshed `lastPerformedDate`, `lastPerformedMileage`, and `updated_at`.
+</ResponseField>
+
+#### Errors
+
+| Status | Description |
+|--------|-------------|
+| `400` | Validation failed — `date` or `currentMileage` missing or invalid. |
+| `401` | Missing or invalid JWT. |
+| `403` | Authenticated user does not have the `technician` or `admin` role. |
+| `404` | Vehicle or maintenance record not found. |
+| `500` | Internal server error. |
+
+<CodeGroup>
+
+```bash cURL — by maintenanceId
+curl --request POST \
+  --url https://your-api.example.com/api/vehicles/42/maintenance/complete \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "maintenanceId": 9,
+    "completedDate": "2024-01-15",
+    "completedMileage": 15230,
+    "completionNotes": "Oil and filter replaced"
+  }'
+```
+
+```bash cURL — by type (no maintenanceId)
+curl --request POST \
+  --url https://your-api.example.com/api/vehicles/42/maintenance/complete \
+  --header 'Authorization: Bearer <token>' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "isPreventive": false,
+    "completedDate": "2024-01-15",
+    "completedMileage": 15230
+  }'
+```
+
+```json 200
+{
+  "maintenance": {
+    "id": 9,
+    "vehicleId": 42,
+    "maintenanceTypeId": 1,
+    "isPreventive": true,
+    "lastPerformedDate": "2024-01-15",
+    "lastPerformedMileage": 15230,
+    "nextDueDate": "2024-07-01",
+    "nextDueMileage": 20230,
+    "updated_at": "2024-01-15T10:30:00.000Z"
+  }
+}
+```
+
+</CodeGroup>

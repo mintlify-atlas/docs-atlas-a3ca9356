@@ -1,0 +1,112 @@
+---
+title: Database setup
+description: How to start PostgreSQL, run migrations, and seed the Fleet Management System database.
+---
+
+The Fleet Management System uses **PostgreSQL 16** as its database, managed via **Prisma**. A Docker Compose file is included to run PostgreSQL (and Mailpit for email) locally with a single command.
+
+## Starting the database
+
+<Steps>
+  <Step title="Start the Docker services">
+    From the repository root, start the PostgreSQL container in the background:
+
+    ```bash
+    docker compose up -d db
+    ```
+
+    This starts a `postgres:16-alpine` container that:
+    - Listens on `localhost:5432`
+    - Creates a database named `fleet_management`
+    - Uses credentials `postgres` / `postgres`
+
+    Data is persisted in the named volume `postgres_data` so it survives container restarts.
+  </Step>
+
+  <Step title="Configure the connection URL">
+    Make sure `DATABASE_URL` in `packages/backend/.env` matches your running instance:
+
+    ```bash
+    DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/fleet_management?schema=public
+    ```
+
+    The URL format is:
+
+    ```
+    postgresql://<DB_USER>:<DB_PASSWORD>@<DB_HOST>:<DB_PORT>/<DB_NAME>?schema=public
+    ```
+  </Step>
+
+  <Step title="Sync the schema">
+    Push the Prisma schema to the database. This is safe to run on a fresh database:
+
+    ```bash
+    yarn workspace backend db:sync
+    ```
+
+    <Note>
+      `db:sync` calls `prisma db push`, which applies the current schema without creating migration files. It is intended for initial setup and development. Use migrations for incremental changes (see below).
+    </Note>
+  </Step>
+
+  <Step title="Run migrations">
+    To apply pending migration files in order, use:
+
+    ```bash
+    yarn workspace backend db:migrate
+    ```
+
+    This calls `prisma migrate deploy`, which is safe to run in CI and production.
+  </Step>
+
+  <Step title="Seed the database">
+    Set `DB_SEED=true` in `packages/backend/.env` and start (or restart) the backend server. The seed script runs automatically on startup and populates the database with initial users, fleets, and maintenance types.
+
+    Alternatively, you can trigger a one-off seed run without restarting the server by setting the variable inline:
+
+    ```bash
+    DB_SEED=true yarn workspace backend start
+    ```
+
+    <Warning>
+      The seed script creates user accounts using `DEFAULT_LOGIN_PASSWORD`. Change this value in `.env` before seeding in any environment that is accessible over a network.
+    </Warning>
+  </Step>
+</Steps>
+
+## Schema overview
+
+The following tables are defined in `packages/backend/prisma/schema.prisma`.
+
+| Table | Description |
+|---|---|
+| `Users` | Platform users. Role is either `admin` (fleet manager) or `technician` (field worker). Stores profile details, driver licence info, and hashed passwords. |
+| `Fleets` | Named groups of vehicles, each owned by an admin user. |
+| `Vehicles` | Individual vehicles belonging to a fleet. Tracks licence plate, odometer unit, insurance expiry, and maintenance interval. |
+| `Assignments` | Links a technician to a vehicle for a period of time. Status is `active` or `returned`. |
+| `Inspections` | Vehicle inspection records submitted by technicians. Stores mileage, damage notes, four photo URLs, and a generated PDF report URL. |
+| `MaintenanceTypes` | Lookup table of named maintenance tasks (e.g. oil change, tyre rotation). |
+| `VehicleMaintenance` | Maintenance events linked to a vehicle and a maintenance type. Records last-performed date/mileage, next-due date/mileage, and completion notes. |
+
+### Enums
+
+| Enum | Values | Used on |
+|---|---|---|
+| `Role` | `admin`, `technician` | `Users.role` |
+| `AssignmentStatus` | `active`, `returned` | `Assignments.status` |
+| `LicenseStatus` | `active`, `expired` | `Vehicles.licenseStatus` |
+| `OdometerUnit` | `km`, `mi` | `Vehicles.odometerUnit` |
+
+## Stopping and resetting
+
+To stop the database container without deleting data:
+
+```bash
+docker compose stop db
+```
+
+To remove the container **and all data** (full reset):
+
+```bash
+docker compose down -v
+```

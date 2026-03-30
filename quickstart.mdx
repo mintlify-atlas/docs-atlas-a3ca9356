@@ -1,80 +1,171 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get the Fleet Management System running locally in under 10 minutes."
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+Before you begin, make sure you have the following installed:
 
-### Step 1: Set up your local environment
+- **Node.js** v18 or later
+- **Yarn** v1.22 (`npm install -g yarn`)
+- **Docker** and Docker Compose (for the database and mail server)
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+## Setup
 
-### Step 2: Deploy your changes
+<Steps>
+  <Step title="Clone the repository">
+    Clone the monorepo and move into the project root.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    git clone <your-repo-url> fleet-management-system
+    cd fleet-management-system
+    ```
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Install dependencies">
+    Install all workspace dependencies from the monorepo root. The `-W` flag targets the workspace root.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    <CodeGroup>
 
-### Step 3: Go live
+    ```bash yarn
+    yarn install -W
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    </CodeGroup>
+  </Step>
+
+  <Step title="Configure environment variables">
+    Copy the example environment file for the backend (and optionally the mobile and desktop apps).
+
+    ```bash
+    cp packages/backend/.env.example packages/backend/.env
+    cp packages/mobile/.env.example packages/mobile/.env
+    cp packages/desktop/.env.example packages/desktop/.env
+    ```
+
+    The backend `.env` contains the following variables. The defaults work for local development without any changes.
+
+    ```bash packages/backend/.env
+    PORT=3001
+    NODE_ENV=development
+    DB_SYNC=false
+    DB_SEED=true
+    DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/fleet_management?schema=public
+    DB_HOST=127.0.0.1
+    DB_PORT=5432
+    DB_NAME=fleet_management
+    DB_USER=postgres
+    DB_PASSWORD=postgres
+    JWT_SECRET=change-me
+    DEFAULT_LOGIN_PASSWORD=changeme123
+    SMTP_HOST=127.0.0.1
+    SMTP_PORT=1025
+    SMTP_SECURE=false
+    SMTP_USER=
+    SMTP_PASS=
+    EMAIL_FROM=no-reply@example.com
+    ```
+
+    <Note>
+      Change `JWT_SECRET` to a long, random string before deploying to any non-local environment. The default value `change-me` is intentionally insecure and must not be used in production.
+    </Note>
+  </Step>
+
+  <Step title="Start PostgreSQL and Mailpit">
+    Use Docker Compose to start the PostgreSQL database (port 5432) and Mailpit mail catcher (SMTP on port 1025, web UI on port 8025).
+
+    ```bash
+    docker-compose up -d
+    ```
+
+    You can open the Mailpit web UI at [http://localhost:8025](http://localhost:8025) to view emails sent by the backend (inspection PDFs, notifications, etc.).
+  </Step>
+
+  <Step title="Sync the database">
+    Run the database sync script to create all tables and load the demo seed data.
+
+    <CodeGroup>
+
+    ```bash yarn
+    yarn workspace backend db:sync
+    ```
+
+    </CodeGroup>
+
+    This creates tables for Users, Fleets, Vehicles, Assignments, Inspections, MaintenanceTypes, and VehicleMaintenance, then seeds them with demo records.
+  </Step>
+
+  <Step title="Start the backend">
+    Start the API server. It listens on port `3001` by default.
+
+    <CodeGroup>
+
+    ```bash yarn
+    yarn workspace backend dev
+    ```
+
+    </CodeGroup>
+
+    Verify it is running by checking the health endpoint:
+
+    ```bash
+    curl http://localhost:3001/api/health
+    # {"ok":true}
+    ```
+  </Step>
+
+  <Step title="Start the mobile app">
+    Launch the Expo development server for the React Native mobile app used by technicians.
+
+    <CodeGroup>
+
+    ```bash yarn
+    yarn workspace mobile start
+    ```
+
+    </CodeGroup>
+
+    Scan the QR code with the **Expo Go** app on your iOS or Android device, or press `i` / `a` to open a simulator.
+  </Step>
+
+  <Step title="Start the desktop app">
+    Start the Electron desktop app used by fleet administrators. This runs a Vite renderer on port 5174 and opens the Electron window automatically.
+
+    <CodeGroup>
+
+    ```bash yarn
+    yarn workspace desktop dev
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Log in with demo credentials">
+    Use either of the seeded demo accounts to explore the system.
+
+    | Role | Email | Password |
+    |---|---|---|
+    | Admin | `admin@fleet.local` | `changeme123` |
+    | Technician | `tech@fleet.local` | `changeme123` |
+
+    Log in through the desktop app as **admin** to manage fleets and vehicles, or through the mobile app as **tech** to view your assigned vehicle and submit inspections.
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Architecture" icon="sitemap" href="/architecture">
+    Understand how the backend, mobile, and desktop apps are structured and how they communicate.
+  </Card>
+  <Card title="Admin guide" icon="desktop" href="/guides/admin/overview">
+    Create fleets, register vehicles, and manage technician assignments.
+  </Card>
+  <Card title="Technician guide" icon="mobile" href="/guides/technician/overview">
+    Submit your first vehicle inspection from the mobile app.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/authentication">
+    Explore the full REST API, including authentication and all endpoints.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
